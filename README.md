@@ -50,8 +50,20 @@ npm run build:web
 
 This bundles the verifier into `web/draw-verifier.js`. Serve the `web/` folder on
 any static host (or locally, for example `npx serve web`) and open the page. It
-verifies a pasted or uploaded ledger entirely in the browser, with nothing sent
-to a server.
+verifies entirely in the browser, with nothing sent to a server.
+
+Three ways to feed it a ledger:
+
+- Open the page with the published location as a parameter and it fetches and
+  verifies on its own: `index.html?base=<published-url>`.
+- Paste that URL into "Verify a published ledger" and click Verify.
+- Upload or paste `ledger.jsonl` and `keys.json` directly.
+
+When fetching from a URL it reads `keys.json` plus either a single `ledger.jsonl`
+or a paginated `manifest.json` and its `pages/` (so it scales to large ledgers),
+and shows progress while it works. Cross-origin fetches need the published host
+to send CORS headers; if it does not, download the files and use the upload form
+or the CLI.
 
 ## Published format
 

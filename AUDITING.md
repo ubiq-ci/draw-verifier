@@ -43,11 +43,19 @@ Pick whichever you prefer. All three run the same checks, entirely on your side.
 
 ### Option 1: in your browser, no install
 
-1. Open the verifier page: https://ubiq-ci.github.io/draw-verifier/
-2. Download `ledger.jsonl` and `keys.json` from the published URL.
-3. Upload (or paste) both files and click Verify.
-4. You get PASS, with the number of draws verified, or FAIL, with the exact
-   problems. Everything runs in your browser; nothing is uploaded anywhere.
+The fastest way is one link: open the verifier page with the published location
+as a parameter, and it fetches and verifies on its own.
+
+    https://ubiq-ci.github.io/draw-verifier/?base=<published-url>
+
+You get PASS, with the number of draws verified, or FAIL, with the exact
+problems. It shows progress while it works, so a ledger with many draws is fine.
+Everything runs in your browser; nothing is uploaded anywhere.
+
+You can also do it by hand: open https://ubiq-ci.github.io/draw-verifier/, paste
+the published URL into "Verify a published ledger" and click Verify. Or, if your
+browser blocks the cross-site fetch, download `ledger.jsonl` and `keys.json` from
+the published URL and upload (or paste) both files instead.
 
 ### Option 2: command line
 

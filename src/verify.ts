@@ -24,7 +24,11 @@ export interface VerifyResult {
  * chain (prevHash links, contiguous seqNo, unique drawId). Returns all problems
  * found rather than throwing.
  */
-export async function verifyLedger(entries: SignedEntry[], keys: PublicKeys): Promise<VerifyResult> {
+export async function verifyLedger(
+  entries: SignedEntry[],
+  keys: PublicKeys,
+  opts: { onProgress?: (done: number, total: number) => void } = {},
+): Promise<VerifyResult> {
   const errors: string[] = [];
   const seenDrawIds = new Set<string>();
   const importedKeys = new Map<string, CryptoKey>();
@@ -63,6 +67,7 @@ export async function verifyLedger(entries: SignedEntry[], keys: PublicKeys): Pr
     }
 
     prevHash = e.entryHash;
+    opts.onProgress?.(i + 1, entries.length);
   }
 
   return { ok: errors.length === 0, count: entries.length, errors };
