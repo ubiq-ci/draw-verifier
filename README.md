@@ -12,6 +12,9 @@ been altered:
 It has no cryptographic dependencies: it uses the Web Crypto API, so the core
 runs both in Node and in the browser.
 
+Auditors: see [AUDITING.md](AUDITING.md) for a step-by-step guide to verifying a
+published ledger (browser, command line, or library).
+
 ## Install
 
 ```
