@@ -94,10 +94,25 @@ a time that does not match the schedule is worth raising.
 
 Beyond the signature and the chain, each draw is also stored as a write-once
 object with a retention lock, so it cannot be altered or deleted during the
-retention period, and the head of the chain can be anchored to an external
-timestamp. Together these mean a past draw cannot be rewritten after the fact,
-even by the operator. To check this at the storage level, ask the operator for
-read access to the immutable store.
+retention period. To check this at the storage level, ask the operator for read
+access to the immutable store.
+
+In addition, the head of the chain is anchored to an independent RFC 3161
+Time-Stamping Authority: the operator publishes the TSA's signed token (under
+`anchors/`), which proves the published head existed at the TSA's recorded time. A
+rewrite of past history would change the head and so contradict that third-party
+timestamp, which the operator cannot forge or backdate.
+
+You can verify an anchor yourself with standard tools. Each token file is named for
+the head it covers; put that head hash in a file and verify, using the TSA's own CA
+and certificate (obtained from the TSA, not the operator):
+
+    printf '%s' "<headHash>" > head.txt
+    openssl ts -verify -data head.txt -in <token>.tsr -CAfile <tsa-ca>.pem -untrusted <tsa>.crt
+
+`Verification: OK` means the timestamp covers exactly that head and is signed by the
+TSA; any other head fails with a message-imprint mismatch. Cross-check that the
+anchored head equals the `entryHash` of the matching entry in the ledger.
 
 ## Why you can trust the verifier and not the operator
 
