@@ -5,10 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Draw Verifier</title>
 <style>
-  :root { color-scheme: light dark; }
+  :root {
+    color-scheme: light dark;
+    --muted: #555;
+    --pass-bg: #e6f4ea; --pass-border: #34a853; --pass-fg: #0d3b1e;
+    --fail-bg: #fce8e6; --fail-border: #ea4335; --fail-fg: #5c1612;
+  }
+  /* The page follows the system theme: the result box needs its own dark colors,
+     or the light text of the dark theme lands on its light background. */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --muted: #a8a8a8;
+      --pass-bg: #0f2e1a; --pass-fg: #c8f2d4;
+      --fail-bg: #3a1311; --fail-fg: #ffd9d5;
+    }
+  }
   body { font-family: system-ui, sans-serif; max-width: 920px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
   h1 { margin-bottom: 0.25rem; }
-  p.lead { color: #666; margin-top: 0; }
+  p.lead { color: var(--muted); margin-top: 0; }
   .grid { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
   @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
   label { font-weight: 600; display: block; margin-bottom: 0.25rem; }
@@ -16,11 +30,11 @@
   textarea { width: 100%; height: 180px; font-family: ui-monospace, monospace; font-size: 12px; box-sizing: border-box; }
   button { font-size: 1rem; padding: 0.6rem 1.2rem; margin-top: 1rem; cursor: pointer; }
   #result { margin-top: 1.5rem; padding: 1rem; border-radius: 6px; display: none; }
-  #result.pass { background: #e6f4ea; border: 1px solid #34a853; }
-  #result.fail { background: #fce8e6; border: 1px solid #ea4335; }
+  #result.pass { background: var(--pass-bg); border: 1px solid var(--pass-border); color: var(--pass-fg); }
+  #result.fail { background: var(--fail-bg); border: 1px solid var(--fail-border); color: var(--fail-fg); }
   #result h2 { margin: 0 0 0.5rem; }
   ul.errors { margin: 0; padding-left: 1.2rem; font-family: ui-monospace, monospace; font-size: 13px; }
-  .note { color: #666; font-size: 0.9rem; }
+  .note { color: var(--muted); font-size: 0.9rem; }
 </style>
 </head>
 <body>
