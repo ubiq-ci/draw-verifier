@@ -37,7 +37,8 @@
   input[type=file] { display: block; margin-bottom: 0.5rem; }
   textarea { width: 100%; height: 150px; font-family: ui-monospace, monospace; font-size: 12px; box-sizing: border-box; }
   button { font-size: 1rem; padding: 0.6rem 1.2rem; cursor: pointer; }
-  #result { margin-top: 1.5rem; padding: 1rem; border-radius: 6px; display: none; }
+  #result { margin: 0 0 1.5rem; padding: 1rem; border-radius: 6px; display: none; }
+  details#manual > summary { cursor: pointer; font-weight: 600; margin-bottom: 1rem; }
   #result.pass { background: var(--pass-bg); border: 1px solid var(--pass-border); color: var(--pass-fg); }
   #result.fail { background: var(--fail-bg); border: 1px solid var(--fail-border); color: var(--fail-fg); }
   #result.busy { background: var(--busy-bg); border: 1px solid var(--busy-border); color: var(--busy-fg); }
@@ -52,6 +53,13 @@
 <body>
   <h1>Draw Verifier</h1>
   <p class="lead">Independently verify a published draw ledger: signatures, hashes, the chain and the signing keys. Everything runs in your browser; nothing is uploaded.</p>
+
+  <div id="result"></div>
+
+  <!-- Closed when the page is opened with ?base=: the ledger and its keys are
+       then read from that address, and there is nothing to fill in. -->
+  <details id="manual" open>
+  <summary>Verify another address, or files you already have</summary>
 
   <fieldset>
     <legend>Verify a published ledger</legend>
@@ -78,8 +86,7 @@
     </div>
     <button id="verify" style="margin-top:1rem">Verify</button>
   </fieldset>
-
-  <div id="result"></div>
+  </details>
 
   <p class="note">draw-verifier <span id="version"></span> · open source: <a href="https://github.com/ubiq-ci/draw-verifier">code and command line</a> · <a id="releaseNotes" href="https://github.com/ubiq-ci/draw-verifier/releases">release notes</a></p>
 
@@ -121,6 +128,27 @@
       b.innerHTML = '<h2>' + escapeHtml(title) + '</h2>' + (total ? '<p>' + pct + '</p>' : '');
     }
 
+    // An address from the page's own link (?base=) only becomes a link if it is http(s).
+    function safeHref(url) {
+      try {
+        const u = new URL(url);
+        return u.protocol === 'https:' || u.protocol === 'http:' ? escapeHtml(u.href) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function fileLink(base, file) {
+      const href = safeHref(base + '/' + file);
+      return href ? '<a href="' + href + '" target="_blank" rel="noopener">' + escapeHtml(file) + '</a>' : escapeHtml(file);
+    }
+
+    // Where the list and its public key were read from, so a reader can open both.
+    function sourceNote(source) {
+      return 'This page read the list of draws (' + fileLink(source.base, source.list) + ') and its public key ('
+        + fileLink(source.base, 'keys.json') + ') from <code>' + escapeHtml(source.base) + '</code>. ';
+    }
+
     function label(d) {
       return escapeHtml(d.name + ' (' + d.environment + ')');
     }
@@ -151,7 +179,7 @@
         scope = 'Compare the key fingerprints below with the ones pinned in <a href="' + KEYS_MD + '">KEYS.md</a> '
           + 'or published by the operator.';
       }
-      return '<p class="note">' + (source ? 'Read from <code>' + escapeHtml(source) + '</code>. ' : '') + scope + '</p>'
+      return '<p class="note">' + (source ? sourceNote(source) : '') + scope + '</p>'
         + '<ul class="note">' + lines.join('') + '</ul>';
     }
 
@@ -173,6 +201,7 @@
     }
 
     function showError(err) {
+      byId('manual').open = true; // the error may point to the forms
       const b = box();
       b.style.display = 'block';
       b.className = 'fail';
@@ -199,7 +228,7 @@
         // The browser hides the reason: usually the address is wrong, or the server
         // does not allow this page to read it (CORS).
         throw new Error('cannot read ' + url + '. Check the address. If it opens in a new tab, the server does not '
-          + 'allow this page to read it: download ledger.jsonl and keys.json and use the form below.');
+          + 'allow this page to read it: download ledger.jsonl and keys.json and use the form further down.');
       }
       if (!res.ok) throw new Error('fetch ' + url + ' -> HTTP ' + res.status);
       return res.text();
@@ -228,30 +257,41 @@
           setBusy('Downloading pages', i, pages.length);
           entries = entries.concat(parseLedger(await fetchText(base + '/' + pages[i])));
         }
-        return { entries, keys };
+        return { entries, keys, list: 'manifest.json' };
       }
 
       setBusy('Downloading ledger', 0, 0);
-      return { entries: parseLedger(await fetchText(base + '/ledger.jsonl')), keys };
+      return { entries: parseLedger(await fetchText(base + '/ledger.jsonl')), keys, list: 'ledger.jsonl' };
     }
 
     async function fromUrl(base) {
       if (!base) return;
       setBusy('Fetching', 0, 0);
       try {
-        const { entries, keys } = await fetchPublished(base);
-        await run(entries, keys, base, deploymentForRegistry(base));
+        const { entries, keys, list } = await fetchPublished(base);
+        await run(entries, keys, { base: base.replace(/\/+$/, ''), list }, deploymentForRegistry(base));
       } catch (err) {
         showError(err);
       }
     }
 
-    byId('verify').addEventListener('click', () => run(parseLedger(byId('ledger').value), JSON.parse(byId('keys').value)));
-    byId('verifyUrl').addEventListener('click', () => fromUrl(byId('baseUrl').value.trim()));
+    // The result sits above the forms: bring it into view after a manual run.
+    const toResult = () => box().scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    // Auto-verify when opened as ...?base=<published-url>
+    byId('verify').addEventListener('click', async () => {
+      try {
+        await run(parseLedger(byId('ledger').value), JSON.parse(byId('keys').value));
+      } catch (err) {
+        showError(err);
+      }
+      toResult();
+    });
+    byId('verifyUrl').addEventListener('click', () => { fromUrl(byId('baseUrl').value.trim()); toResult(); });
+
+    // Opened as ...?base=<published-url> (the link an operator publishes): verify
+    // at once, result first, and keep the forms out of the way.
     const base = new URLSearchParams(location.search).get('base');
-    if (base) { byId('baseUrl').value = base; fromUrl(base); }
+    if (base) { byId('baseUrl').value = base; byId('manual').open = false; fromUrl(base); }
   </script>
 </body>
 </html>
