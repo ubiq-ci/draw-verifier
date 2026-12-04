@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { verifyLedger, type SignedEntry, type PublicKeys } from './verify.js';
+import { VERSION } from './version.js';
 
 async function main(): Promise<void> {
-  const [ledgerPath, keysPath] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  if (args[0] === '--version' || args[0] === '-v') {
+    console.log(`draw-verifier ${VERSION}`);
+    process.exit(0);
+  }
+  const [ledgerPath, keysPath] = args;
   if (!ledgerPath || !keysPath) {
-    console.error('usage: draw-verifier <ledger.jsonl> <keys.json>');
+    console.error(`draw-verifier ${VERSION}\nusage: draw-verifier <ledger.jsonl> <keys.json>\n       draw-verifier --version`);
     process.exit(2);
   }
 

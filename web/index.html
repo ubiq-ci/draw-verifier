@@ -10,6 +10,8 @@
     --muted: #555;
     --pass-bg: #e6f4ea; --pass-border: #34a853; --pass-fg: #0d3b1e;
     --fail-bg: #fce8e6; --fail-border: #ea4335; --fail-fg: #5c1612;
+    --busy-bg: #eef2fb; --busy-border: #4285f4; --busy-fg: #13254a;
+    --border: #ccc;
   }
   /* The page follows the system theme: the result box needs its own dark colors,
      or the light text of the dark theme lands on its light background. */
@@ -18,21 +20,29 @@
       --muted: #a8a8a8;
       --pass-bg: #0f2e1a; --pass-fg: #c8f2d4;
       --fail-bg: #3a1311; --fail-fg: #ffd9d5;
+      --busy-bg: #12203d; --busy-fg: #d6e2ff;
+      --border: #555;
     }
   }
   body { font-family: system-ui, sans-serif; max-width: 920px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
   h1 { margin-bottom: 0.25rem; }
   p.lead { color: var(--muted); margin-top: 0; }
+  fieldset { border: 1px solid var(--border); border-radius: 6px; margin: 0 0 1.25rem; padding: 1rem; }
+  legend { font-weight: 600; padding: 0 0.4rem; }
+  .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .row input[type=url] { flex: 1; min-width: 260px; font-size: 1rem; padding: 0.5rem; box-sizing: border-box; }
   .grid { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; }
   @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
   label { font-weight: 600; display: block; margin-bottom: 0.25rem; }
   input[type=file] { display: block; margin-bottom: 0.5rem; }
-  textarea { width: 100%; height: 180px; font-family: ui-monospace, monospace; font-size: 12px; box-sizing: border-box; }
-  button { font-size: 1rem; padding: 0.6rem 1.2rem; margin-top: 1rem; cursor: pointer; }
+  textarea { width: 100%; height: 150px; font-family: ui-monospace, monospace; font-size: 12px; box-sizing: border-box; }
+  button { font-size: 1rem; padding: 0.6rem 1.2rem; cursor: pointer; }
   #result { margin-top: 1.5rem; padding: 1rem; border-radius: 6px; display: none; }
   #result.pass { background: var(--pass-bg); border: 1px solid var(--pass-border); color: var(--pass-fg); }
   #result.fail { background: var(--fail-bg); border: 1px solid var(--fail-border); color: var(--fail-fg); }
+  #result.busy { background: var(--busy-bg); border: 1px solid var(--busy-border); color: var(--busy-fg); }
   #result h2 { margin: 0 0 0.5rem; }
+  progress { width: 100%; height: 14px; }
   ul.errors { margin: 0; padding-left: 1.2rem; font-family: ui-monospace, monospace; font-size: 13px; }
   .note { color: var(--muted); font-size: 0.9rem; }
 </style>
@@ -41,29 +51,44 @@
   <h1>Draw Verifier</h1>
   <p class="lead">Independently verify a published draw ledger: signatures, hashes and the chain. Everything runs in your browser; nothing is uploaded.</p>
 
-  <div class="grid">
-    <div>
-      <label for="ledger">Ledger (one JSON entry per line)</label>
-      <input type="file" id="ledgerFile" accept=".jsonl,.json,.txt" />
-      <textarea id="ledger" placeholder='{"record":{...},"entryHash":"...","keyId":"...","signature":"..."}'></textarea>
+  <fieldset>
+    <legend>Verify a published ledger</legend>
+    <p class="note">Enter the published location (the operator gives you the URL). The page fetches the ledger and the public keys and verifies them here, in your browser.</p>
+    <div class="row">
+      <input type="url" id="baseUrl" placeholder="https://.../   (folder holding ledger.jsonl or manifest.json + keys.json)" />
+      <button id="verifyUrl">Verify</button>
     </div>
-    <div>
-      <label for="keys">Public keys (JSON: key id to base64 SPKI)</label>
-      <input type="file" id="keysFile" accept=".json,.txt" />
-      <textarea id="keys" placeholder='{"ec256-...":"MFkw..."}'></textarea>
-    </div>
-  </div>
+  </fieldset>
 
-  <button id="verify">Verify</button>
+  <fieldset>
+    <legend>Or verify files you already have</legend>
+    <div class="grid">
+      <div>
+        <label for="ledger">Ledger (one JSON entry per line)</label>
+        <input type="file" id="ledgerFile" accept=".jsonl,.json,.txt" />
+        <textarea id="ledger" placeholder='{"record":{...},"entryHash":"...","keyId":"...","signature":"..."}'></textarea>
+      </div>
+      <div>
+        <label for="keys">Public keys (JSON: key id to base64 SPKI)</label>
+        <input type="file" id="keysFile" accept=".json,.txt" />
+        <textarea id="keys" placeholder='{"ec256-...":"MFkw..."}'></textarea>
+      </div>
+    </div>
+    <button id="verify" style="margin-top:1rem">Verify</button>
+  </fieldset>
 
   <div id="result"></div>
 
-  <p class="note">Open source. Source and CLI are in the project repository.</p>
+  <p class="note">draw-verifier <span id="version"></span> · open source: <a href="https://github.com/ubiq-ci/draw-verifier">code and command line</a> · <a id="releaseNotes" href="https://github.com/ubiq-ci/draw-verifier/releases">release notes</a></p>
 
   <script type="module">
-    import { verifyLedger } from './draw-verifier.js';
+    import { verifyLedger, VERSION } from './draw-verifier.js';
 
     const byId = (id) => document.getElementById(id);
+    const box = () => byId('result');
+
+    byId('version').textContent = VERSION;
+    byId('releaseNotes').href = 'https://github.com/ubiq-ci/draw-verifier/releases/tag/v' + VERSION;
 
     function wireFile(fileId, textId) {
       byId(fileId).addEventListener('change', async (e) => {
@@ -84,26 +109,113 @@
       return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     }
 
-    byId('verify').addEventListener('click', async () => {
-      const box = byId('result');
-      box.style.display = 'block';
-      try {
-        const entries = parseLedger(byId('ledger').value);
-        const keys = JSON.parse(byId('keys').value);
-        const r = await verifyLedger(entries, keys);
-        if (r.ok) {
-          box.className = 'pass';
-          box.innerHTML = '<h2>PASS</h2><p>' + r.count + ' entries verified: signatures, hashes and chain.</p>';
-        } else {
-          box.className = 'fail';
-          box.innerHTML = '<h2>FAIL</h2><p>' + r.errors.length + ' problem(s):</p><ul class="errors">'
-            + r.errors.map((e) => '<li>' + escapeHtml(e) + '</li>').join('') + '</ul>';
-        }
-      } catch (err) {
-        box.className = 'fail';
-        box.innerHTML = '<h2>Error</h2><p>' + escapeHtml(String((err && err.message) || err)) + '</p>';
+    function setBusy(title, done, total) {
+      const b = box();
+      b.style.display = 'block';
+      b.className = 'busy';
+      const pct = total ? ' <progress max="' + total + '" value="' + done + '"></progress> ' + done + ' / ' + total : '';
+      b.innerHTML = '<h2>' + escapeHtml(title) + '</h2>' + (total ? '<p>' + pct + '</p>' : '');
+    }
+
+    // Where the checked data came from: a link can point the page at any address,
+    // and PASS only means the ledger matches the keys fetched from there.
+    function sourceNote(source, keys) {
+      if (!source) return '';
+      return '<p class="note">Ledger and keys read from <code>' + escapeHtml(source) + '</code>. Key(s): <code>'
+        + Object.keys(keys).map(escapeHtml).join('</code>, <code>') + '</code>.</p>';
+    }
+
+    function showResult(r, source, keys) {
+      const b = box();
+      b.style.display = 'block';
+      if (r.ok) {
+        b.className = 'pass';
+        b.innerHTML = '<h2>PASS</h2><p>' + r.count + ' entries verified: signatures, hashes and chain.</p>' + sourceNote(source, keys);
+      } else {
+        b.className = 'fail';
+        b.innerHTML = '<h2>FAIL</h2><p>' + r.errors.length + ' problem(s):</p><ul class="errors">'
+          + r.errors.map((e) => '<li>' + escapeHtml(e) + '</li>').join('') + '</ul>' + sourceNote(source, keys);
       }
-    });
+    }
+
+    function showError(err) {
+      const b = box();
+      b.style.display = 'block';
+      b.className = 'fail';
+      b.innerHTML = '<h2>Error</h2><p>' + escapeHtml(String((err && err.message) || err)) + '</p>';
+    }
+
+    async function run(entries, keys, source) {
+      try {
+        const r = await verifyLedger(entries, keys, {
+          onProgress: (done, total) => { if (done === total || done % 200 === 0) setBusy('Verifying', done, total); },
+        });
+        showResult(r, source, keys);
+      } catch (err) {
+        showError(err);
+      }
+    }
+
+    async function fetchText(url) {
+      let res;
+      try {
+        res = await fetch(url, { cache: 'no-store' });
+      } catch (e) {
+        // The browser hides the reason: usually the address is wrong, or the server
+        // does not allow this page to read it (CORS).
+        throw new Error('cannot read ' + url + '. Check the address. If it opens in a new tab, the server does not '
+          + 'allow this page to read it: download ledger.jsonl and keys.json and use the form below.');
+      }
+      if (!res.ok) throw new Error('fetch ' + url + ' -> HTTP ' + res.status);
+      return res.text();
+    }
+
+    // Fetch a published ledger from a base URL. Supports either a single
+    // ledger.jsonl, or a paginated manifest.json + pages (scales to large ledgers).
+    async function fetchPublished(base) {
+      base = base.replace(/\/+$/, '');
+      const keys = JSON.parse(await fetchText(base + '/keys.json'));
+
+      let manifest = null;
+      try {
+        const res = await fetch(base + '/manifest.json', { cache: 'no-store' });
+        if (res.ok) manifest = await res.json();
+      } catch (e) { /* no manifest: fall back to a single ledger.jsonl */ }
+
+      if (manifest && manifest.count) {
+        const pageSize = manifest.pageSize || 1000;
+        const pages = manifest.pages
+          || Array.from({ length: Math.ceil(manifest.count / pageSize) },
+               (_, i) => 'pages/page-' + String(i).padStart(6, '0') + '.jsonl');
+        let entries = [];
+        for (let i = 0; i < pages.length; i++) {
+          setBusy('Downloading pages', i, pages.length);
+          entries = entries.concat(parseLedger(await fetchText(base + '/' + pages[i])));
+        }
+        return { entries, keys };
+      }
+
+      setBusy('Downloading ledger', 0, 0);
+      return { entries: parseLedger(await fetchText(base + '/ledger.jsonl')), keys };
+    }
+
+    async function fromUrl(base) {
+      if (!base) return;
+      setBusy('Fetching', 0, 0);
+      try {
+        const { entries, keys } = await fetchPublished(base);
+        await run(entries, keys, base);
+      } catch (err) {
+        showError(err);
+      }
+    }
+
+    byId('verify').addEventListener('click', () => run(parseLedger(byId('ledger').value), JSON.parse(byId('keys').value)));
+    byId('verifyUrl').addEventListener('click', () => fromUrl(byId('baseUrl').value.trim()));
+
+    // Auto-verify when opened as ...?base=<published-url>
+    const base = new URLSearchParams(location.search).get('base');
+    if (base) { byId('baseUrl').value = base; fromUrl(base); }
   </script>
 </body>
 </html>

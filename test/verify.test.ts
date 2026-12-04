@@ -67,3 +67,9 @@ test('rejects an unknown key', async () => {
   const result = await verifyLedger(entries, {});
   assert.equal(result.ok, false);
 });
+
+test('VERSION matches package.json', async () => {
+  const { VERSION } = await import('../src/version.js');
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
+  assert.equal(VERSION, pkg.version);
+});
