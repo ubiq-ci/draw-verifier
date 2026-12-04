@@ -1,6 +1,6 @@
 {
   "name": "@ubiq-ci/draw-verifier",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Independent verifier for signed lottery draw ledgers.",
   "type": "module",
   "license": "MIT",
