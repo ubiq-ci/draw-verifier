@@ -2,6 +2,11 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-04
+
+### Changed
+- Web page: verifying an address fills the ledger and keys boxes with what was read (all pages, one entry per line, and `keys.json`), so they can be inspected, or edited and verified again.
+
 ## [0.4.1] - 2026-12-04
 
 ### Changed

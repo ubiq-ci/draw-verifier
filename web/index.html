@@ -72,11 +72,12 @@
 
   <fieldset>
     <legend>Or verify files you already have</legend>
+    <p class="note">Verifying an address fills these two boxes with the list and the keys it read.</p>
     <div class="grid">
       <div>
         <label for="ledger">Ledger (one JSON entry per line)</label>
         <input type="file" id="ledgerFile" accept=".jsonl,.json,.txt" />
-        <textarea id="ledger" placeholder='{"record":{...},"entryHash":"...","keyId":"...","signature":"..."}'></textarea>
+        <textarea id="ledger" wrap="off" placeholder='{"record":{...},"entryHash":"...","keyId":"...","signature":"..."}'></textarea>
       </div>
       <div>
         <label for="keys">Public keys (JSON: key id to base64 SPKI)</label>
@@ -238,7 +239,8 @@
     // ledger.jsonl, or a paginated manifest.json + pages (scales to large ledgers).
     async function fetchPublished(base) {
       base = base.replace(/\/+$/, '');
-      const keys = JSON.parse(await fetchText(base + '/keys.json'));
+      const keysText = (await fetchText(base + '/keys.json')).trim();
+      const keys = JSON.parse(keysText);
 
       let manifest = null;
       try {
@@ -253,22 +255,32 @@
           || Array.from({ length: Math.ceil(manifest.count / pageSize) },
                (_, i) => 'pages/page-' + String(i).padStart(6, '0') + '.jsonl');
         let entries = [];
+        const texts = [];
         for (let i = 0; i < pages.length; i++) {
           setBusy('Downloading pages', i, pages.length);
-          entries = entries.concat(parseLedger(await fetchText(base + '/' + pages[i])));
+          const text = (await fetchText(base + '/' + pages[i])).trim();
+          texts.push(text);
+          entries = entries.concat(parseLedger(text));
         }
-        return { entries, keys, list: 'manifest.json' };
+        return { entries, keys, list: 'manifest.json', ledgerText: texts.join('\n'), keysText };
       }
 
       setBusy('Downloading ledger', 0, 0);
-      return { entries: parseLedger(await fetchText(base + '/ledger.jsonl')), keys, list: 'ledger.jsonl' };
+      const ledgerText = (await fetchText(base + '/ledger.jsonl')).trim();
+      return { entries: parseLedger(ledgerText), keys, list: 'ledger.jsonl', ledgerText, keysText };
     }
 
     async function fromUrl(base) {
       if (!base) return;
       setBusy('Fetching', 0, 0);
       try {
-        const { entries, keys, list } = await fetchPublished(base);
+        const { entries, keys, list, ledgerText, keysText } = await fetchPublished(base);
+        // Show what was read in the forms below, one entry per line: it can be
+        // inspected, or edited and verified again with the button under it.
+        byId('ledger').value = ledgerText;
+        byId('keys').value = keysText;
+        byId('ledgerFile').value = '';
+        byId('keysFile').value = '';
         await run(entries, keys, { base: base.replace(/\/+$/, ''), list }, deploymentForRegistry(base));
       } catch (err) {
         showError(err);
