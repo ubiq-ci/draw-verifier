@@ -2,6 +2,18 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-04
+
+### Added
+- Pinned signing keys: `KEYS.md` and `src/pinned-keys.ts` list, per deployment, the registry addresses and the SHA-256 fingerprint of each signing key, with the date it was pinned. Keys are added before they sign and never removed, so rotation and disaster-recovery keys are covered.
+- Web page: a ledger read from a registry listed in `KEYS.md` fails if any of its keys is not pinned for that deployment. The result lists each key with its fingerprint and the deployments that pin it.
+- Command line: `--deployment <id>` applies the same rule; every run lists the keys and their fingerprints.
+- Library: `verifyLedger(entries, keys, { deployment })`, plus `keyFingerprint`, `describeKeys`, `checkPinnedKeys`, `deploymentForRegistry`, `deploymentById` and `DEPLOYMENTS`.
+- `AUDITING.md`: how to check the signing keys.
+
+### Fixed
+- Web page: a registry with no draw yet (`manifest.json` with a count of 0) passes with zero entries, instead of failing on a missing `ledger.jsonl`.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added
@@ -37,6 +49,7 @@ All notable changes to this project. Versions follow [Semantic Versioning](https
 - Command line `draw-verifier <ledger.jsonl> <keys.json>`.
 - Web page that verifies a pasted or uploaded ledger in the browser, deployed to GitHub Pages.
 
+[0.4.0]: https://github.com/ubiq-ci/draw-verifier/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ubiq-ci/draw-verifier/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/ubiq-ci/draw-verifier/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/ubiq-ci/draw-verifier/compare/v0.2.0...v0.2.1

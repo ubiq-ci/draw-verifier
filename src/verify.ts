@@ -1,4 +1,5 @@
 import { canonicalize, type DrawRecord } from './canonical.js';
+import { checkPinnedKeys, type Deployment } from './pinned-keys.js';
 
 const GENESIS = 'sha256:' + '0'.repeat(64);
 
@@ -21,15 +22,16 @@ export interface VerifyResult {
 /**
  * Verifies a sequence of signed draw entries: each signature against its public
  * key, each stored hash against the recomputed canonical hash, and the hash
- * chain (prevHash links, contiguous seqNo, unique drawId). Returns all problems
- * found rather than throwing.
+ * chain (prevHash links, contiguous seqNo, unique drawId). With a deployment,
+ * also checks that every published key is pinned for it (see pinned-keys.ts).
+ * Returns all problems found rather than throwing.
  */
 export async function verifyLedger(
   entries: SignedEntry[],
   keys: PublicKeys,
-  opts: { onProgress?: (done: number, total: number) => void } = {},
+  opts: { onProgress?: (done: number, total: number) => void; deployment?: Deployment } = {},
 ): Promise<VerifyResult> {
-  const errors: string[] = [];
+  const errors: string[] = opts.deployment ? await checkPinnedKeys(keys, opts.deployment) : [];
   const seenDrawIds = new Set<string>();
   const importedKeys = new Map<string, CryptoKey>();
   let prevHash = GENESIS;
