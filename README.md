@@ -15,6 +15,10 @@ runs both in Node and in the browser.
 Auditors: see [AUDITING.md](AUDITING.md) for a step-by-step guide to verifying a
 published ledger (browser, command line, or library).
 
+The hosted page is https://ubiq-ci.github.io/draw-verifier/. Changes between
+versions are listed in [CHANGELOG.md](CHANGELOG.md); each version has a tag and a
+[GitHub release](https://github.com/ubiq-ci/draw-verifier/releases).
+
 ## Install
 
 ```
@@ -32,6 +36,7 @@ node dist/src/cli.js <ledger.jsonl> <keys.json>
 - `keys.json`: a map of key id to base64 public key (X.509 SubjectPublicKeyInfo).
 
 Exit code 0 and `PASS` if everything verifies, 1 and a list of problems otherwise.
+`node dist/src/cli.js --version` prints the verifier version.
 
 ## Use as a library
 
@@ -64,6 +69,11 @@ or a paginated `manifest.json` and its `pages/` (so it scales to large ledgers),
 and shows progress while it works. Cross-origin fetches need the published host
 to send CORS headers; if it does not, download the files and use the upload form
 or the CLI.
+
+The result names the address the ledger and keys were read from, and the key
+ids. A link can point the page at any address: PASS means the ledger matches the
+keys found there, so check that the address is the operator's published one.
+The page footer shows the verifier version.
 
 ## Published format
 

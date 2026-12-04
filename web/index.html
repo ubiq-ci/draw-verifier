@@ -79,13 +79,16 @@
 
   <div id="result"></div>
 
-  <p class="note">Open source. Source and CLI are in the project repository.</p>
+  <p class="note">draw-verifier <span id="version"></span> · open source: <a href="https://github.com/ubiq-ci/draw-verifier">code and command line</a> · <a id="releaseNotes" href="https://github.com/ubiq-ci/draw-verifier/releases">release notes</a></p>
 
   <script type="module">
-    import { verifyLedger } from './draw-verifier.js';
+    import { verifyLedger, VERSION } from './draw-verifier.js';
 
     const byId = (id) => document.getElementById(id);
     const box = () => byId('result');
+
+    byId('version').textContent = VERSION;
+    byId('releaseNotes').href = 'https://github.com/ubiq-ci/draw-verifier/releases/tag/v' + VERSION;
 
     function wireFile(fileId, textId) {
       byId(fileId).addEventListener('change', async (e) => {
@@ -114,16 +117,24 @@
       b.innerHTML = '<h2>' + escapeHtml(title) + '</h2>' + (total ? '<p>' + pct + '</p>' : '');
     }
 
-    function showResult(r) {
+    // Where the checked data came from: a link can point the page at any address,
+    // and PASS only means the ledger matches the keys fetched from there.
+    function sourceNote(source, keys) {
+      if (!source) return '';
+      return '<p class="note">Ledger and keys read from <code>' + escapeHtml(source) + '</code>. Key(s): <code>'
+        + Object.keys(keys).map(escapeHtml).join('</code>, <code>') + '</code>.</p>';
+    }
+
+    function showResult(r, source, keys) {
       const b = box();
       b.style.display = 'block';
       if (r.ok) {
         b.className = 'pass';
-        b.innerHTML = '<h2>PASS</h2><p>' + r.count + ' entries verified: signatures, hashes and chain.</p>';
+        b.innerHTML = '<h2>PASS</h2><p>' + r.count + ' entries verified: signatures, hashes and chain.</p>' + sourceNote(source, keys);
       } else {
         b.className = 'fail';
         b.innerHTML = '<h2>FAIL</h2><p>' + r.errors.length + ' problem(s):</p><ul class="errors">'
-          + r.errors.map((e) => '<li>' + escapeHtml(e) + '</li>').join('') + '</ul>';
+          + r.errors.map((e) => '<li>' + escapeHtml(e) + '</li>').join('') + '</ul>' + sourceNote(source, keys);
       }
     }
 
@@ -134,19 +145,27 @@
       b.innerHTML = '<h2>Error</h2><p>' + escapeHtml(String((err && err.message) || err)) + '</p>';
     }
 
-    async function run(entries, keys) {
+    async function run(entries, keys, source) {
       try {
         const r = await verifyLedger(entries, keys, {
           onProgress: (done, total) => { if (done === total || done % 200 === 0) setBusy('Verifying', done, total); },
         });
-        showResult(r);
+        showResult(r, source, keys);
       } catch (err) {
         showError(err);
       }
     }
 
     async function fetchText(url) {
-      const res = await fetch(url, { cache: 'no-store' });
+      let res;
+      try {
+        res = await fetch(url, { cache: 'no-store' });
+      } catch (e) {
+        // The browser hides the reason: usually the address is wrong, or the server
+        // does not allow this page to read it (CORS).
+        throw new Error('cannot read ' + url + '. Check the address. If it opens in a new tab, the server does not '
+          + 'allow this page to read it: download ledger.jsonl and keys.json and use the form below.');
+      }
       if (!res.ok) throw new Error('fetch ' + url + ' -> HTTP ' + res.status);
       return res.text();
     }
@@ -185,7 +204,7 @@
       setBusy('Fetching', 0, 0);
       try {
         const { entries, keys } = await fetchPublished(base);
-        await run(entries, keys);
+        await run(entries, keys, base);
       } catch (err) {
         showError(err);
       }
