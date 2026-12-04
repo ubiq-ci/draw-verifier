@@ -8,6 +8,8 @@ been altered:
 - each stored hash matches the recomputed canonical hash of the record,
 - the entries form an unbroken hash chain (linked `prevHash`, contiguous
   `seqNo`, no repeated draw id).
+- for a known deployment, every published key is one pinned in
+  [KEYS.md](KEYS.md).
 
 It has no cryptographic dependencies: it uses the Web Crypto API, so the core
 runs both in Node and in the browser.
@@ -29,11 +31,15 @@ npm run build
 ## Use as a CLI
 
 ```
-node dist/src/cli.js <ledger.jsonl> <keys.json>
+node dist/src/cli.js <ledger.jsonl> <keys.json> [--deployment <id>]
 ```
 
 - `ledger.jsonl`: one published entry per line.
 - `keys.json`: a map of key id to base64 public key (X.509 SubjectPublicKeyInfo).
+
+With `--deployment <id>` (an id from [KEYS.md](KEYS.md)), every key must also be
+pinned for that deployment. The output lists each key's fingerprint and the
+deployments that pin it.
 
 Exit code 0 and `PASS` if everything verifies, 1 and a list of problems otherwise.
 `node dist/src/cli.js --version` prints the verifier version.
@@ -70,9 +76,12 @@ and shows progress while it works. Cross-origin fetches need the published host
 to send CORS headers; if it does not, download the files and use the upload form
 or the CLI.
 
-The result names the address the ledger and keys were read from, and the key
-ids. A link can point the page at any address: PASS means the ledger matches the
-keys found there, so check that the address is the operator's published one.
+The result names the address the ledger and keys were read from, and each key
+with its fingerprint. When that address is a registry listed in
+[KEYS.md](KEYS.md), the keys must be the ones pinned there, or the result is
+FAIL. For any other address the page shows whether each key is pinned: a look-alike
+registry signed with another key shows its keys as not pinned. A registry with no draw yet (`manifest.json` with a count of 0)
+passes with zero entries.
 The page footer shows the verifier version.
 
 ## Published format

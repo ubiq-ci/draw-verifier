@@ -28,6 +28,10 @@ things:
    chain, and the verifier reports exactly where.
 3. Completeness and order. Sequence numbers are contiguous from zero; a gap or a
    duplicate is flagged.
+4. The keys themselves. Authenticity only holds if the published keys are the
+   operator's real signing keys. Their fingerprints are pinned in
+   [KEYS.md](KEYS.md), in this public repository, before they sign anything.
+   For a registry listed there, a key that is not pinned is a FAIL.
 
 Each draw is also self-describing: it carries `drawId`, `eventId`, `drawName`,
 `scheduledAt` (the scheduled draw time) and `closingDate` (the betting cutoff),
@@ -61,10 +65,13 @@ the published URL and upload (or paste) both files instead.
 
     curl -O <published-url>/ledger.jsonl
     curl -O <published-url>/keys.json
-    npx @ubiq-ci/draw-verifier ledger.jsonl keys.json
+    npx @ubiq-ci/draw-verifier ledger.jsonl keys.json --deployment <id>
 
-Output is `PASS: N entries verified (signatures, hashes, chain).` with exit code
-0, or `FAIL:` with one line per problem and a non-zero exit code.
+`<id>` is the deployment id from [KEYS.md](KEYS.md); without `--deployment` the
+keys are not required to be pinned. Output is `PASS: N entries verified
+(signatures, hashes, chain, keys pinned for <id>).` with exit code 0, or `FAIL:`
+with one line per problem and a non-zero exit code. Both list each key with its
+fingerprint and the deployments that pin it.
 
 ### Option 3: as a library
 
@@ -74,12 +81,31 @@ Output is `PASS: N entries verified (signatures, hashes, chain).` with exit code
 ## Reading the result
 
 - `ok` with an empty error list: every signature is valid, the hash chain is
-  intact, and the sequence is complete.
+  intact, the sequence is complete and, for a registry listed in KEYS.md, every
+  key is pinned. A registry with no draw yet passes with zero entries once its
+  key is published.
 - Each error names the entry and the problem (signature does not verify, broken
   chain, sequence gap, or unknown key).
 - `status.json` carries `headHash`, the hash of the latest draw. Record it over
   time: an append-only ledger only ever extends, so the hash of a past entry must
   never change.
+
+## Checking the signing keys
+
+The signatures prove that the draws were signed with the keys in `keys.json`.
+To trust that those keys belong to the operator's draw software, compare them
+with a record the operator cannot rewrite quietly: [KEYS.md](KEYS.md) in this
+repository. Its git history dates each key, and a new key must be pinned
+before it signs its first draw.
+
+The verifier does this comparison for the registries listed in KEYS.md. To do
+it by hand, compute each key's fingerprint and look it up:
+
+    jq -r '.["<key id>"]' keys.json | openssl base64 -d -A | openssl dgst -sha256
+
+Keys can change (rotation, disaster recovery). Old keys are never removed, since
+the draws they signed still need them. A key in `keys.json` that is not pinned,
+or a pinned key that was added after the draws it signed, is worth raising.
 
 ## Reconciling with the schedule
 

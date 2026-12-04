@@ -45,11 +45,13 @@
   progress { width: 100%; height: 14px; }
   ul.errors { margin: 0; padding-left: 1.2rem; font-family: ui-monospace, monospace; font-size: 13px; }
   .note { color: var(--muted); font-size: 0.9rem; }
+  #result .note { color: inherit; opacity: 0.85; }
+  code.fp { word-break: break-all; }
 </style>
 </head>
 <body>
   <h1>Draw Verifier</h1>
-  <p class="lead">Independently verify a published draw ledger: signatures, hashes and the chain. Everything runs in your browser; nothing is uploaded.</p>
+  <p class="lead">Independently verify a published draw ledger: signatures, hashes, the chain and the signing keys. Everything runs in your browser; nothing is uploaded.</p>
 
   <fieldset>
     <legend>Verify a published ledger</legend>
@@ -82,7 +84,9 @@
   <p class="note">draw-verifier <span id="version"></span> · open source: <a href="https://github.com/ubiq-ci/draw-verifier">code and command line</a> · <a id="releaseNotes" href="https://github.com/ubiq-ci/draw-verifier/releases">release notes</a></p>
 
   <script type="module">
-    import { verifyLedger, VERSION } from './draw-verifier.js';
+    import { verifyLedger, VERSION, deploymentForRegistry, describeKeys } from './draw-verifier.js';
+
+    const KEYS_MD = 'https://github.com/ubiq-ci/draw-verifier/blob/main/KEYS.md';
 
     const byId = (id) => document.getElementById(id);
     const box = () => byId('result');
@@ -117,24 +121,54 @@
       b.innerHTML = '<h2>' + escapeHtml(title) + '</h2>' + (total ? '<p>' + pct + '</p>' : '');
     }
 
-    // Where the checked data came from: a link can point the page at any address,
-    // and PASS only means the ledger matches the keys fetched from there.
-    function sourceNote(source, keys) {
-      if (!source) return '';
-      return '<p class="note">Ledger and keys read from <code>' + escapeHtml(source) + '</code>. Key(s): <code>'
-        + Object.keys(keys).map(escapeHtml).join('</code>, <code>') + '</code>.</p>';
+    function label(d) {
+      return escapeHtml(d.name + ' (' + d.environment + ')');
     }
 
-    function showResult(r, source, keys) {
+    // Where the data came from and which keys signed it. A link can point the page
+    // at any address: only a registry listed in KEYS.md has its keys checked
+    // against the keys pinned there.
+    async function keyNote(source, keys, deployment) {
+      const reports = await describeKeys(keys);
+      const lines = reports.map((r) => {
+        const pin = r.pinnedFor.length
+          ? 'pinned for ' + r.pinnedFor.map((d) => {
+              const k = d.keys.find((x) => x.keyId === r.keyId);
+              return label(d) + ' since ' + escapeHtml(k.since);
+            }).join(', ')
+          : 'not pinned in <a href="' + KEYS_MD + '">KEYS.md</a>';
+        return '<li>key <code>' + escapeHtml(r.keyId) + '</code>, SHA-256 <code class="fp">'
+          + escapeHtml(r.sha256 || 'invalid key') + '</code>: ' + pin + '</li>';
+      });
+      let scope;
+      if (deployment) {
+        scope = 'Registry of ' + label(deployment) + ': its keys were checked against the keys pinned in <a href="'
+          + KEYS_MD + '">KEYS.md</a>.';
+      } else if (source) {
+        scope = 'This address is not a registry listed in <a href="' + KEYS_MD + '">KEYS.md</a>: compare the key '
+          + 'fingerprints below with the ones the operator published.';
+      } else {
+        scope = 'Compare the key fingerprints below with the ones pinned in <a href="' + KEYS_MD + '">KEYS.md</a> '
+          + 'or published by the operator.';
+      }
+      return '<p class="note">' + (source ? 'Read from <code>' + escapeHtml(source) + '</code>. ' : '') + scope + '</p>'
+        + '<ul class="note">' + lines.join('') + '</ul>';
+    }
+
+    async function showResult(r, source, keys, deployment) {
       const b = box();
       b.style.display = 'block';
+      const note = await keyNote(source, keys, deployment);
       if (r.ok) {
         b.className = 'pass';
-        b.innerHTML = '<h2>PASS</h2><p>' + r.count + ' entries verified: signatures, hashes and chain.</p>' + sourceNote(source, keys);
+        const what = r.count === 0
+          ? 'No draw published yet.'
+          : r.count + ' entries verified: signatures, hashes and chain' + (deployment ? ', with pinned keys.' : '.');
+        b.innerHTML = '<h2>PASS</h2><p>' + what + '</p>' + note;
       } else {
         b.className = 'fail';
         b.innerHTML = '<h2>FAIL</h2><p>' + r.errors.length + ' problem(s):</p><ul class="errors">'
-          + r.errors.map((e) => '<li>' + escapeHtml(e) + '</li>').join('') + '</ul>' + sourceNote(source, keys);
+          + r.errors.map((e) => '<li>' + escapeHtml(e) + '</li>').join('') + '</ul>' + note;
       }
     }
 
@@ -145,12 +179,13 @@
       b.innerHTML = '<h2>Error</h2><p>' + escapeHtml(String((err && err.message) || err)) + '</p>';
     }
 
-    async function run(entries, keys, source) {
+    async function run(entries, keys, source, deployment) {
       try {
         const r = await verifyLedger(entries, keys, {
+          deployment,
           onProgress: (done, total) => { if (done === total || done % 200 === 0) setBusy('Verifying', done, total); },
         });
-        showResult(r, source, keys);
+        await showResult(r, source, keys, deployment);
       } catch (err) {
         showError(err);
       }
@@ -182,7 +217,8 @@
         if (res.ok) manifest = await res.json();
       } catch (e) { /* no manifest: fall back to a single ledger.jsonl */ }
 
-      if (manifest && manifest.count) {
+      // A manifest with count 0: the registry is live but no draw is published yet.
+      if (manifest && typeof manifest.count === 'number') {
         const pageSize = manifest.pageSize || 1000;
         const pages = manifest.pages
           || Array.from({ length: Math.ceil(manifest.count / pageSize) },
@@ -204,7 +240,7 @@
       setBusy('Fetching', 0, 0);
       try {
         const { entries, keys } = await fetchPublished(base);
-        await run(entries, keys, base);
+        await run(entries, keys, base, deploymentForRegistry(base));
       } catch (err) {
         showError(err);
       }
