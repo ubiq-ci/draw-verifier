@@ -2,6 +2,11 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-04
+
+### Changed
+- Web page opened from an operator's link (`?base=`): the result comes first, and says where the list of draws and its public key were read from, with links to both files. The forms to verify another address or your own files are folded below it, since there is nothing to fill in.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added
